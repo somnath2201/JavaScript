@@ -10,6 +10,7 @@ const account1 = {
   movements: [200, 450, -400, 3000, -650, -130, 70, 1300],
   interestRate: 1.2, // %
   pin: 1111,
+  type: 'premium',
 };
 
 const account2 = {
@@ -17,6 +18,7 @@ const account2 = {
   movements: [5000, 3400, -150, -790, -3210, -1000, 8500, -30],
   interestRate: 1.5,
   pin: 2222,
+  type: 'standard',
 };
 
 const account3 = {
@@ -24,6 +26,7 @@ const account3 = {
   movements: [200, -200, 340, -300, -20, 50, 400, -460],
   interestRate: 0.7,
   pin: 3333,
+  type: 'premium',
 };
 
 const account4 = {
@@ -31,6 +34,7 @@ const account4 = {
   movements: [430, 1000, 700, 50, 90],
   interestRate: 1,
   pin: 4444,
+  type: 'basic',
 };
 
 const accounts = [account1, account2, account3, account4];
@@ -65,22 +69,24 @@ const inputClosePin = document.querySelector('.form__input--pin');
 
 // *** DISPLAYING MOVEMENTS *** //
 
-const displayMovements = function (movements) {
+const displayMovements = function (movements, sort = false) {
   containerMovements.innerHTML = '';
-  movements.forEach((mov, i) => {
+
+  const movs = sort ? movements.slice().sort((a, b) => a - b) : movements;
+
+  movs.forEach((mov, i) => {
     const type = mov > 0 ? 'deposit' : 'withdrawal';
 
     const html = `<div class="movements__row">
           <div class="movements__type movements__type--${type}">
             ${i + 1} ${type}
           </div>
-          <div class="movements__value">${mov}</div>
+          <div class="movements__value">₹${Math.abs(mov)}</div>
         </div>`;
 
     containerMovements.insertAdjacentHTML('afterbegin', html);
   });
 };
-displayMovements(account1.movements);
 
 // *** CREATING USERNAMES *** //
 
@@ -97,16 +103,234 @@ createUsernames(accounts);
 
 // *** CALCULATING BALANCE *** //
 
-const calcDisplayBalance = function (movements) {
-  const balance = movements.reduce((acc, mov) => acc + mov, 0);
-  labelBalance.textContent = ` ₹${balance}`;
+const calcDisplayBalance = function (acc) {
+  acc.balance = acc.movements.reduce((acc, mov) => acc + mov, 0);
+  labelBalance.textContent = ` ₹${acc.balance}`;
 };
-calcDisplayBalance(account1.movements);
+
+// *** CALCULATING DISPLAY SUMMARY *** //
+const calcDisplaySummary = function (acc) {
+  const incomes = acc.movements
+    .filter(mov => mov > 0)
+    .reduce((acc, curr) => acc + curr, 0);
+  labelSumIn.textContent = `₹${incomes}`;
+
+  const out = acc.movements
+    .filter(mov => mov < 0)
+    .reduce((acc, curr) => acc + curr, 0);
+  labelSumOut.textContent = `₹${Math.abs(out)}`;
+
+  const interest = acc.movements
+    .filter(mov => mov > 0)
+    .map(deposit => (deposit * acc.interestRate) / 100)
+
+    .filter((int, i, arr) => {
+      return int >= 1;
+    })
+    .reduce((acc, int) => acc + int, 0);
+  labelSumInterest.textContent = `${interest}`;
+};
+
+//****  Event handlers ********* */
+
+const updateUI = function (acc) {
+  //Display movements
+  displayMovements(acc.movements);
+
+  //Display balance
+  calcDisplayBalance(acc);
+
+  //Display summary
+  calcDisplaySummary(acc);
+};
+
+let currentAccount;
+
+btnLogin.addEventListener('click', function (e) {
+  //prevent form from submitting
+  e.preventDefault();
+  currentAccount = accounts.find(
+    acc => acc.username === inputLoginUsername.value,
+  );
+  console.log(currentAccount);
+
+  if (currentAccount?.pin === Number(inputLoginPin.value)) {
+    //Display UI and welcome message
+    labelWelcome.textContent = `Welcome back , ${currentAccount.owner.split(' ')[0]}`;
+    containerApp.style.opacity = 1;
+
+    inputLoginPin.blur();
+
+    //clear input field
+    inputLoginUsername.value = inputLoginPin.value = '';
+
+    //Update UI
+    updateUI(currentAccount);
+  }
+});
+
+//********* TRANSFERRING MONEY FROM ONE ACC TO ANOTHER********* */
+
+btnTransfer.addEventListener('click', function (e) {
+  e.preventDefault();
+  const amount = Number(inputTransferAmount.value);
+  const receiverAcc = accounts.find(
+    acc => acc.username === inputTransferTo.value,
+  );
+
+  inputTransferAmount.value = inputTransferTo.value = '';
+
+  if (
+    amount > 0 &&
+    receiverAcc &&
+    currentAccount.balance >= amount &&
+    receiverAcc?.username !== currentAccount.username
+  ) {
+    //Doing the transfer
+    currentAccount.movements.push(-amount);
+    receiverAcc.movements.push(amount);
+
+    //Update UI
+    updateUI(currentAccount);
+  }
+});
+
+//************ loan functionality*********** */
+
+btnLoan.addEventListener('click', function (e) {
+  e.preventDefault();
+  const amount = Number(inputLoanAmount.value);
+  if (amount > 0 && currentAccount.movements.some(mov => mov >= amount * 0.1)) {
+    //Add the movement
+    currentAccount.movements.push(amount);
+
+    //Update UI
+    updateUI(currentAccount);
+  }
+
+  inputLoanAmount.value = '';
+});
+
+btnClose.addEventListener('click', function (e) {
+  e.preventDefault();
+
+  if (
+    inputCloseUsername.value === currentAccount.username &&
+    Number(inputClosePin.value) === currentAccount.pin
+  ) {
+    const index = accounts.findIndex(
+      acc => acc.username === currentAccount.username,
+    );
+    console.log(index);
+
+    //Delete account
+    accounts.splice(index, 1);
+
+    //hide UI
+
+    containerApp.style.opacity = 0;
+
+    inputCloseUsername.value = inputClosePin.value = '';
+  }
+});
+
+//*****   Sorting button    **** */
+let sorted = false;
+
+btnSort.addEventListener('click', function (e) {
+  e.preventDefault();
+  displayMovements(currentAccount.movements, !sorted);
+  sorted = !sorted;
+});
 
 /////////////////////////////////////////////////
 // LECTURES
-
 const movements = [200, 450, -400, 3000, -650, -130, 70, 1300];
+
+/* 
+const reversedArr = movements.toReversed(); //does not modify the original array
+console.log(reversedArr);
+console.log(movements);
+
+
+labelBalance.addEventListener('click', function () {
+  const movementsUI = Array.from(
+    document.querySelectorAll('.movements__value'),
+    el => Number(el.textContent.replace('₹', '')),
+  );
+  console.log(movementsUI);
+});
+
+//Creating and filling arrays
+
+console.log([1, 2, 3, 4, 4, 5, 6]);
+const x = Array(7).fill(1, 3, 4);
+console.log(x);
+//Array.from()
+
+const u = Array.from({ length: 7 }, () => 1);
+console.log(u);
+
+const z = Array.from({ length: 10 }, (curr, i) => i + 1);
+console.log(z);
+
+//Generating  100 random dice rolls
+
+const randomDiceRolls = Array.from({ length: 100 }, () => {
+  const randomNum = Math.floor(Math.random() * 6 + 1);
+  return randomNum;
+});
+
+console.log(randomDiceRolls);
+
+
+const groupedMovements = Object.groupBy(movements, movement =>
+  movement > 0 ? 'deposit' : 'withdrawal',
+);
+console.log(groupedMovements);
+
+const groupedByActivity = Object.groupBy(accounts, account => {
+  const movementCount = account.movements.length;
+  if (movementCount >= 8) return 'very active';
+  if (movementCount >= 4) return ' active';
+  if (movementCount >= 1) return 'moderate';
+}); 
+
+console.log(groupedByActivity);
+
+const groupedAccounts = Object.groupBy(accounts, account => account.type);
+console.log(groupedAccounts);
+const ascendingMov = movements.sort((a, b) => a - b);
+console.log(ascendingMov);
+const descendingMov = movements.sort((a, b) => b - a);
+console.log(descendingMov);
+
+const arr = [1, 2, 3, [4, 5, 6], [7, 8, 9]];
+console.log(arr.flat());
+
+const arrDeep = [1, 2, 3, [4, 5, 6, [1, 2, 3]], [7, 8, 9, [3, 4, 5]]];
+console.log(arrDeep.flat(Infinity));
+
+const accountMovements = accounts
+  .flatMap(acc => acc.movements)
+  .reduce((acc, curr) => acc + curr);
+console.log(accountMovements);
+
+//some and every
+
+console.log(movements.includes(-130));
+
+const anyDeposits = movements.some(mov => mov > 0);
+console.log(anyDeposits);
+
+
+console.log(movements.findLast(mov => mov < 0));
+
+const latestLargeMovementIndex = movements.findLastIndex(mov => mov > 1000);
+console.log(
+  `The latest large movement was ${latestLargeMovementIndex} movements ago`,
+);
+
 //find maximum value using reduce
 
 const maximumVal = movements.reduce(
@@ -116,7 +340,6 @@ const maximumVal = movements.reduce(
 
 console.log(maximumVal);
 
-/* 
 
 const deposits = movements.filter(mov => mov > 0);
 console.log(deposits);
@@ -276,18 +499,63 @@ TEST DATA 1: [5, 2, 4, 1, 15, 8, 3]
 TEST DATA 2: [16, 6, 10, 5, 6, 1, 4]
 
 GOOD LUCK 😀
-*/
 
 const calcAverageHumanAge = function (ages) {
   const dogHumanAge = ages.map(ages => (ages <= 2 ? ages * 2 : 16 + ages * 4));
   const adultDogs = dogHumanAge.filter(age => age >= 18);
-
+  
   const averageDogAge =
-    adultDogs.reduce((acc, curr) => acc + curr, 0) / adultDogs.length;
-
+  adultDogs.reduce((acc, curr) => acc + curr, 0) / adultDogs.length;
+  
   console.log(dogHumanAge);
   console.log(adultDogs);
   console.log(averageDogAge);
 };
 calcAverageHumanAge([5, 2, 4, 1, 15, 8, 3]);
 calcAverageHumanAge([16, 6, 10, 5, 6, 1, 4]);
+
+//applying chaining on methods
+const eurtoRs = 1.1;
+
+const totalDepositstoRs = movements
+.filter(mov => mov > 0)
+.map((mov, i, arr) => {
+  console.log(arr);
+  return mov * eurtoRs;
+})
+.reduce((acc, curr) => acc + curr, 0);
+console.log(totalDepositstoRs);
+
+//Challenge 3
+
+const calcAverageHumanAge = ages =>
+  ages
+.map(age => (age <= 2 ? 2 * age : 16 + age * 4))
+.filter(age => age >= 18)
+.reduce((acc, curr, i, arr) => acc + curr / arr.length, 0);
+
+const avg1 = calcAverageHumanAge([5, 2, 4, 1, 15, 8, 3]);
+const avg2 = calcAverageHumanAge([16, 6, 10, 5, 6, 1, 4]);
+console.log(avg1);
+console.log(avg2);
+
+//find method > retrieve one element of an array based on the given callback function
+
+const firstWithdrawal = movements.find(mov => mov < 0);
+console.log(firstWithdrawal);
+
+
+// console.log(accounts);
+
+// const account = accounts.find(acc => acc.owner === 'Jessica Davis');
+// console.log(account);
+
+//same using for of loop
+
+for (const user of accounts) {
+  if (user.owner === 'Jessica Davis') {
+    console.log(user);
+  }
+}
+
+*/
