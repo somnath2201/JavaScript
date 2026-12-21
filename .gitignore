@@ -1,1 +1,4 @@
 11-Arrays-Bankist/practice.js
+node_modules/
+dist/
+.parcel-cache/
