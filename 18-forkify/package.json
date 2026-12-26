@@ -4,7 +4,7 @@
   "description": "Recipe application",
   "scripts": {
     "start": "parcel index.html",
-    "build": "parcel build index.html"
+    "build": "parcel build index.html --dist-dir ./dist"
   },
   "keywords": [],
   "author": "",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "core-js": "^3.52.0",
+    "fracty": "^1.0.12",
     "regenerator-runtime": "^0.14.1"
   },
   "overrides": {
